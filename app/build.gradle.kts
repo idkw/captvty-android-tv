@@ -15,9 +15,26 @@ android {
         applicationId = "dev.valentin.replaytv"
         minSdk = 24
         targetSdk = 36
-        versionCode = 28
+        versionCode = 29
         // -Preplaytv.versionName=… permet de construire une version « ancienne » pour tester les mises à jour.
-        versionName = (project.findProperty("replaytv.versionName") as String?) ?: "0.8.2"
+        versionName = (project.findProperty("replaytv.versionName") as String?) ?: "0.9.0"
+    }
+
+    // Deux variantes de la même application : « tv » (télécommande, Google TV) et « mobile »
+    // (écran tactile, smartphone). Le code commun est dans src/main, l'interface de chacune dans
+    // src/tv et src/mobile. La variante mobile a son propre identifiant : elle peut coexister avec
+    // la version TV sur un même appareil et ne la remplace jamais.
+    flavorDimensions += "device"
+    productFlavors {
+        create("tv") {
+            dimension = "device"
+            buildConfigField("String", "UPDATE_ASSET_PREFIX", "\"replaytv-v\"")
+        }
+        create("mobile") {
+            dimension = "device"
+            applicationIdSuffix = ".mobile"
+            buildConfigField("String", "UPDATE_ASSET_PREFIX", "\"replaytv-mobile-v\"")
+        }
     }
 
     // Un APK par architecture (arm64-v8a : box 64 bits, armeabi-v7a : box 32 bits, x86_64 : émulateur)
@@ -91,7 +108,9 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
-    implementation(libs.tv.material)
+    "tvImplementation"(libs.tv.material)
+    "mobileImplementation"(libs.compose.material3)
+    "mobileImplementation"(libs.compose.material.icons.core)
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.exoplayer.hls)

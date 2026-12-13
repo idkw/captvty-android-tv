@@ -24,18 +24,12 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.valentin.replaytv.ReplayTvApp
 import dev.valentin.replaytv.model.CatalogItem
-import dev.valentin.replaytv.model.CatalogRow
-import dev.valentin.replaytv.model.Source
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.merge
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 
 /**
  * Recherche dans toutes les chaînes : chaque source est interrogée en parallèle (moteur de recherche
@@ -64,29 +58,7 @@ fun SearchScreen(app: ReplayTvApp, onOpen: (CatalogItem) -> Unit, memory: Screen
         // la recherche attend une pause plus longue que cela, pour ne pas partir à chaque caractère.
         merge(snapshotFlow { query.trim() }.debounce(SEARCH_DEBOUNCE_MS), submitted)
             .distinctUntilChanged()
-            .collectLatest { text ->
-                if (text == memory.searchedQuery && !memory.needsReload) return@collectLatest
-                memory.needsReload = false
-                memory.searchedQuery = text
-                if (text.length < MIN_QUERY_LENGTH) {
-                    memory.searchResults = emptyMap()
-                    return@collectLatest
-                }
-                memory.searchResults = SOURCES.associateWith { LoadState.Loading }
-                coroutineScope {
-                    SOURCES.forEach { source ->
-                        launch {
-                            // Hors du fil principal : réponses à analyser, et pour TF1+ parfois la
-                            // découverte des requêtes du site, qui bloquait l'application.
-                            val result = runCatching { withContext(Dispatchers.Default) { app.catalog.search(source, text) } }.fold(
-                                onSuccess = { LoadState.Loaded(it) },
-                                onFailure = { LoadState.Error(it.message ?: it.toString()) },
-                            )
-                            memory.searchResults = memory.searchResults + (source to result)
-                        }
-                    }
-                }
-            }
+            .collectLatest { text -> GlobalSearch.run(app, text, memory) }
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(top = 28.dp)) {
@@ -109,11 +81,8 @@ fun SearchScreen(app: ReplayTvApp, onOpen: (CatalogItem) -> Unit, memory: Screen
         Spacer(Modifier.height(16.dp))
 
         val results = memory.searchResults
-        val rows = SOURCES.mapNotNull { source ->
-            val items = (results[source] as? LoadState.Loaded)?.value?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-            CatalogRow("${source.label} · ${countLabel(items.size)}", items)
-        }
-        val status = statusLine(results)
+        val rows = GlobalSearch.rows(results)
+        val status = GlobalSearch.statusLine(results)
         when {
             query.trim().length < MIN_QUERY_LENGTH -> Message("Tapez au moins $MIN_QUERY_LENGTH lettres : la recherche porte sur TF1+, France TV, M6+ et Arte.")
             status != null -> Message(status)
@@ -127,22 +96,5 @@ fun SearchScreen(app: ReplayTvApp, onOpen: (CatalogItem) -> Unit, memory: Screen
     }
 }
 
-private val SOURCES = listOf(Source.TF1, Source.FRANCE_TV, Source.M6, Source.ARTE)
 private const val SEARCH_DEBOUNCE_MS = 1_200L
-private const val MIN_QUERY_LENGTH = 2
-
-private fun countLabel(count: Int): String = if (count == 1) "1 résultat" else "$count résultats"
-
-/** Sources encore en cours, en échec ou sans résultat ; null quand il n'y a rien à signaler. */
-private fun statusLine(results: Map<Source, LoadState<List<CatalogItem>>>): String? {
-    if (results.isEmpty()) return null
-    val loading = SOURCES.filter { results[it] is LoadState.Loading }.map { it.label }
-    val failed = SOURCES.filter { results[it] is LoadState.Error }.map { it.label }
-    val empty = SOURCES.filter { (results[it] as? LoadState.Loaded)?.value?.isEmpty() == true }.map { it.label }
-    val parts = buildList {
-        if (loading.isNotEmpty()) add("Recherche en cours : ${loading.joinToString()}")
-        if (failed.isNotEmpty()) add("Indisponible : ${failed.joinToString()}")
-        if (empty.isNotEmpty()) add("Aucun résultat : ${empty.joinToString()}")
-    }
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-}
+private const val MIN_QUERY_LENGTH = GlobalSearch.MIN_QUERY_LENGTH

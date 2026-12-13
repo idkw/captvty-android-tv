@@ -24,9 +24,9 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import dev.valentin.replaytv.BuildConfig
 import dev.valentin.replaytv.ReplayTvApp
 import dev.valentin.replaytv.drm.DrmStream
-import dev.valentin.replaytv.ui.theme.ReplayTvTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -82,13 +82,15 @@ class PlayerActivity : ComponentActivity() {
         // font planter l'application.
         mediaSession = MediaSession.Builder(this, exoPlayer).setId("player-${SystemClock.elapsedRealtimeNanos()}").build()
 
-        // Retour (touche ou geste prédictif, Android 16 passe par ce dispatcher) : masque d'abord la
-        // surcouche ; ne quitte la vidéo que si elle est déjà masquée, ou si la lecture est finie/en erreur.
+        // Retour (touche ou geste prédictif, Android 16 passe par ce dispatcher) : sur TV, masque d'abord
+        // la surcouche ; ne quitte la vidéo que si elle est déjà masquée, ou si la lecture est
+        // finie/en erreur. Sur smartphone, le geste Retour quitte directement la vidéo.
+        val hideOverlayFirst = BuildConfig.FLAVOR == "tv"
         onBackPressedDispatcher.addCallback(this) {
             when {
                 ui.confirmRestart -> ui.confirmRestart = false
                 ui.menuOpen -> ui.menuOpen = false
-                ui.controlsVisible && !ui.ended && ui.error == null -> ui.controlsVisible = false
+                hideOverlayFirst && ui.controlsVisible && !ui.ended && ui.error == null -> ui.controlsVisible = false
                 else -> finish()
             }
         }
@@ -101,9 +103,74 @@ class PlayerActivity : ComponentActivity() {
         }
 
         setContent {
-            ReplayTvTheme {
-                PlayerScreen(player = exoPlayer, ui = ui, title = title, onTick = ::onTick)
+            PlayerContent(player = exoPlayer, ui = ui, title = title, onTick = ::onTick, actions = actions)
+        }
+    }
+
+    /** Commandes tactiles : mêmes effets que les touches de la télécommande. */
+    private val actions = object : PlayerActions {
+        override fun togglePlayPause() {
+            player?.let(::togglePlayPause)
+        }
+
+        override fun seekBy(deltaMs: Long) {
+            val exoPlayer = player ?: return
+            val max = exoPlayer.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            exoPlayer.seekTo((exoPlayer.currentPosition + deltaMs).coerceIn(0L, max))
+            if (ui.ended) ui.ended = false
+            ui.showControls()
+        }
+
+        override fun scrubTo(positionMs: Long) {
+            val exoPlayer = player ?: return
+            if (ui.seekTargetMs == null) startScrubbing(exoPlayer)
+            val max = exoPlayer.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+            val target = positionMs.coerceIn(0L, max)
+            ui.seekTargetMs = target
+            exoPlayer.seekTo(target)
+            ui.showControls()
+        }
+
+        override fun endScrub() {
+            player?.let(::commitSeek)
+        }
+
+        override fun openMenu() {
+            player?.let { openMenu(it) }
+        }
+
+        override fun chooseMenuItem(index: Int) {
+            val exoPlayer = player ?: return
+            val item = ui.menuItems.getOrNull(index) ?: return
+            ui.menuIndex = index
+            if (item.kind != MenuItem.Kind.INFO) item.action()
+            if (!ui.confirmRestart) rebuildMenu(exoPlayer)
+            ui.showControls()
+        }
+
+        override fun confirmRestart(accepted: Boolean) {
+            val exoPlayer = player ?: return
+            if (accepted) {
+                restartFromBeginning(exoPlayer)
+                ui.menuOpen = false
             }
+            ui.confirmRestart = false
+            ui.showControls()
+        }
+
+        override fun chooseUpNext(index: Int) {
+            val exoPlayer = player ?: return
+            val next = ui.upNext.getOrNull(index - 1)
+            if (next == null) {
+                restartFromBeginning(exoPlayer)
+            } else {
+                app.upNext.choose(next)
+                finish()
+            }
+        }
+
+        override fun close() {
+            finish()
         }
     }
 
@@ -217,13 +284,7 @@ class PlayerActivity : ComponentActivity() {
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> ui.confirmIndex = 0
             KeyEvent.KEYCODE_DPAD_RIGHT -> ui.confirmIndex = 1
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                if (ui.confirmIndex == 1) {
-                    restartFromBeginning(exoPlayer)
-                    ui.menuOpen = false
-                }
-                ui.confirmRestart = false
-            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> actions.confirmRestart(accepted = ui.confirmIndex == 1)
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> Unit
             else -> return super.dispatchKeyEvent(event)
         }
@@ -248,15 +309,7 @@ class PlayerActivity : ComponentActivity() {
         when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> ui.upNextIndex = (ui.upNextIndex - 1).coerceAtLeast(0)
             KeyEvent.KEYCODE_DPAD_RIGHT -> ui.upNextIndex = (ui.upNextIndex + 1).coerceAtMost(ui.upNext.size)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                val next = ui.upNext.getOrNull(ui.upNextIndex - 1)
-                if (next == null) {
-                    restartFromBeginning(exoPlayer)
-                } else {
-                    app.upNext.choose(next)
-                    finish()
-                }
-            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> actions.chooseUpNext(ui.upNextIndex)
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> Unit
             else -> return super.dispatchKeyEvent(event)
         }

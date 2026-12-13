@@ -101,7 +101,7 @@ class UpdateManager(
             .build()
         http.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            UpdateChecker.parseLatest(response.body.string(), currentVersion, Build.SUPPORTED_ABIS.toList())
+            UpdateChecker.parseLatest(response.body.string(), currentVersion, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_ASSET_PREFIX)
         }
     }
 

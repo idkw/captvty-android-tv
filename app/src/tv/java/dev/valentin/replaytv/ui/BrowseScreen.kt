@@ -19,7 +19,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -42,12 +41,6 @@ import coil3.compose.AsyncImage
 import dev.valentin.replaytv.model.CatalogItem
 import dev.valentin.replaytv.model.CatalogRow
 import dev.valentin.replaytv.model.formatDuration
-
-sealed interface LoadState<out T> {
-    data object Loading : LoadState<Nothing>
-    data class Loaded<T>(val value: T) : LoadState<T>
-    data class Error(val message: String) : LoadState<Nothing>
-}
 
 @Composable
 fun BrowseScreen(
@@ -201,9 +194,6 @@ fun ItemCard(item: CatalogItem, onOpen: (CatalogItem) -> Unit, modifier: Modifie
         }
     }
 }
-
-/** URL des vidéos vues jusqu'au bout, fournies par l'écran racine : les cartes y lisent leur coche. */
-val LocalWatchedUrls = compositionLocalOf<Set<String>> { emptySet() }
 
 /** Coche verte posée sur la vignette d'une vidéo vue jusqu'au bout. */
 @Composable

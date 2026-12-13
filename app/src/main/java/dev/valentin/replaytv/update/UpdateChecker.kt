@@ -32,13 +32,13 @@ object UpdateChecker {
     private val json = Json { ignoreUnknownKeys = true }
 
     /** `null` quand la release n'est pas plus récente ou n'a pas d'APK utilisable. */
-    fun parseLatest(body: String, currentVersion: String, supportedAbis: List<String>): UpdateInfo? {
+    fun parseLatest(body: String, currentVersion: String, supportedAbis: List<String>, assetPrefix: String = TV_ASSET_PREFIX): UpdateInfo? {
         val release = runCatching { json.parseToJsonElement(body) }.getOrNull()?.asObjectOrNull() ?: return null
         if (release.str("draft") == "true" || release.str("prerelease") == "true") return null
         val tag = release.str("tag_name") ?: return null
         val version = tag.removePrefix("v")
         if (compareVersions(version, currentVersion) <= 0) return null
-        val asset = pickAsset(release.arr("assets"), supportedAbis) ?: return null
+        val asset = pickAsset(release.arr("assets"), supportedAbis, assetPrefix) ?: return null
         return UpdateInfo(
             version = version,
             tag = tag,
@@ -51,16 +51,28 @@ object UpdateChecker {
         )
     }
 
+    /** Début du nom des APK de chaque variante : `replaytv-vX.Y.Z-<abi>.apk` (TV), `replaytv-mobile-vX.Y.Z.apk` (smartphone). */
+    const val TV_ASSET_PREFIX = "replaytv-v"
+    const val MOBILE_ASSET_PREFIX = "replaytv-mobile-v"
+
     /**
-     * L'APK de la première architecture supportée par l'appareil qui a un fichier dans la release,
-     * sinon l'APK universel, qui s'installe partout.
+     * L'APK de la variante installée ([assetPrefix]) : celui de la première architecture supportée
+     * par l'appareil qui a un fichier dans la release, sinon l'APK universel. La version smartphone
+     * n'a qu'un APK, pour arm64-v8a (tous les smartphones récents).
+     *
+     * Le nom des APK smartphone ne finit jamais par `-<architecture>.apk` ni `-universal.apk` : les
+     * versions TV antérieures à la 0.9.0 choisissent leur APK sur cette seule fin de nom.
      */
-    fun pickAsset(assets: List<JsonElement>, supportedAbis: List<String>): JsonElement? {
-        val apks = assets.filter { it.str("name")?.endsWith(".apk") == true && it.str("state") != "starter" }
+    fun pickAsset(assets: List<JsonElement>, supportedAbis: List<String>, assetPrefix: String = TV_ASSET_PREFIX): JsonElement? {
+        val apks = assets.filter {
+            val name = it.str("name").orEmpty()
+            name.startsWith(assetPrefix) && name.endsWith(".apk") && it.str("state") != "starter"
+        }
         supportedAbis.forEach { abi ->
             apks.firstOrNull { it.str("name")?.endsWith("-$abi.apk") == true }?.let { return it }
         }
-        return apks.firstOrNull { it.str("name")?.endsWith("-universal.apk") == true }
+        apks.firstOrNull { it.str("name")?.endsWith("-universal.apk") == true }?.let { return it }
+        return apks.singleOrNull()?.takeIf { "arm64-v8a" in supportedAbis }
     }
 
     /** Compare deux versions `X.Y.Z` numériquement ; un suffixe non numérique est ignoré. */

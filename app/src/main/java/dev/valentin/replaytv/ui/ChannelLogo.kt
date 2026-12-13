@@ -17,7 +17,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Text
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.text.TextStyle
 import dev.valentin.replaytv.model.Channel
 
 private class LogoStyle(val background: Color, val foreground: Color, val text: String, val dot: Color? = null)
@@ -42,14 +43,14 @@ private fun styleFor(channel: Channel): LogoStyle = when (channel.id) {
 }
 
 @Composable
-fun ChannelLogo(channel: Channel, modifier: Modifier = Modifier) {
+fun ChannelLogo(channel: Channel, modifier: Modifier = Modifier, textScale: Float = 1f) {
     val style = styleFor(channel)
     val fontSize = when {
         style.text.length <= 2 -> 40.sp
         style.text.length <= 4 -> 32.sp
         style.text.length <= 8 -> 24.sp
         else -> 17.sp
-    }
+    } * textScale
     Box(
         modifier = modifier.background(style.background, RoundedCornerShape(12.dp)),
         contentAlignment = Alignment.Center,
@@ -59,19 +60,21 @@ fun ChannelLogo(channel: Channel, modifier: Modifier = Modifier) {
                 Box(modifier = Modifier.size(14.dp).background(it, CircleShape))
                 Spacer(Modifier.width(6.dp))
             }
-            Text(
+            BasicText(
                 style.text,
-                color = style.foreground,
-                fontSize = fontSize,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-                lineHeight = fontSize,
+                style = TextStyle(
+                    color = style.foreground,
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.Black,
+                    textAlign = TextAlign.Center,
+                    lineHeight = fontSize,
+                ),
             )
         }
     }
 }
 
 @Composable
-fun ChannelLogoBox(channel: Channel, modifier: Modifier = Modifier) {
-    Box(modifier = modifier) { ChannelLogo(channel, Modifier.fillMaxSize()) }
+fun ChannelLogoBox(channel: Channel, modifier: Modifier = Modifier, textScale: Float = 1f) {
+    Box(modifier = modifier) { ChannelLogo(channel, Modifier.fillMaxSize(), textScale) }
 }

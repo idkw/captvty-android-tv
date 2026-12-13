@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Environment
 import com.yausername.youtubedl_android.YoutubeDL
 import dev.valentin.replaytv.model.CatalogItem
+import dev.valentin.replaytv.model.Source
 import dev.valentin.replaytv.ytdlp.MediaInfo
 import dev.valentin.replaytv.ytdlp.YtDlp
 import kotlinx.coroutines.CoroutineScope
@@ -162,4 +163,10 @@ class DownloadManager(
     private fun remove(entry: DownloadEntry) {
         _entries.update { list -> list.filterNot { it.meta.id == entry.meta.id } }
     }
+}
+
+/** Fiche minimale d'un téléchargement, pour l'onglet « En cours ». */
+fun DownloadEntry.toVideo(): CatalogItem.Video? {
+    val source = Source.entries.firstOrNull { it.label == meta.source } ?: return null
+    return CatalogItem.Video(source, meta.title, meta.subtitle, meta.imageUrl, meta.sourceUrl, meta.durationSeconds)
 }

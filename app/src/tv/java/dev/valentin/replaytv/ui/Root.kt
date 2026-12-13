@@ -23,21 +23,6 @@ import dev.valentin.replaytv.model.Channel
 import dev.valentin.replaytv.model.Section
 import dev.valentin.replaytv.player.PlayerActivity
 
-sealed interface Screen {
-    data object Home : Screen
-    data class ChannelReplays(val channel: Channel) : Screen
-    data object Themes : Screen
-    data object Search : Screen
-    data class Browse(val section: Section) : Screen
-    data class Collection(val item: CatalogItem.Collection) : Screen
-    /** [collection] : la collection d'où vient la vidéo, pour proposer les épisodes suivants en fin de lecture. */
-    data class Detail(val video: CatalogItem.Video, val autoplay: Boolean = false, val collection: CatalogItem.Collection? = null) : Screen
-    data object Favorites : Screen
-    data object InProgress : Screen
-    data object Downloads : Screen
-    data object Accounts : Screen
-}
-
 /** Navigation minimale par pile d'écrans ; le bouton Retour de la télécommande dépile. */
 @Composable
 fun ReplayTvRoot(app: ReplayTvApp) {

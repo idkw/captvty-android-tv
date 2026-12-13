@@ -3,6 +3,13 @@
 Chaque release GitHub reprend la section de sa version. Ajouter la section de la prochaine version
 avant de pousser son tag : sans elle, le workflow de release échoue.
 
+## v0.9.0
+
+- Nouvelle version pour smartphone Android : `replaytv-mobile-v0.9.0.apk`. Mêmes chaînes, même recherche, mêmes favoris et « En cours », avec une interface tactile : onglets en bas (Chaînes, Recherche, En cours, Favoris, Plus), épisodes d'une collection en liste, fiche avec les boutons Lire et Télécharger.
+- Lecteur smartphone en plein écran et en paysage : un appui affiche les contrôles, un double appui à gauche ou à droite recule ou avance de 10 s, la barre de progression se fait glisser. L'engrenage ouvre le menu des sous-titres, de l'audio et du retour au début. En fin d'épisode, les épisodes suivants se lancent d'un appui.
+- La version smartphone s'installe à côté de la version TV sans la remplacer, et se met à jour depuis l'application, comme sur la box.
+- Version TV : pas de changement visible. Le code est réorganisé pour être partagé avec la version smartphone.
+
 ## v0.8.2
 
 - Recherche dans toutes les chaînes : l'application ne se fige plus et ne se ferme plus pendant une recherche. La recherche tournait sur le fil de l'interface, et la première recherche TF1+ y analysait les scripts du site pendant plusieurs secondes.

@@ -1,9 +1,13 @@
-# Replay TV — prototype Android TV
+# Replay TV — prototype Android TV et smartphone
 
 Prototype d'application Android TV (testée pour une box Google TV Streamer) qui permet de
 **parcourir, lire et télécharger les replays** des chaînes gratuites françaises, directement
 depuis la télévision, sans ordinateur. TF1+ et M6+, protégés par DRM, sont lisibles en streaming
 seulement.
+
+La même application existe en **version smartphone** (testée sur un émulateur Android 16) : même
+catalogue, mêmes fonctions, avec une interface tactile (onglets en bas, lecteur plein écran en
+paysage). Les deux versions sont deux variantes Gradle d'un même projet (voir « Architecture »).
 
 > Captvty lui-même est un logiciel propriétaire (.NET/Windows, « gratuit mais pas libre », sa
 > licence interdit la réutilisation). Il ne peut pas être empaqueté dans un APK. Ce projet
@@ -88,10 +92,15 @@ dans `.cache/smoke/`. Le conteneur `replaytv-emu` reste disponible ensuite pour 
 
 ## Architecture
 
+Deux variantes Gradle (`productFlavors`) : `tv` et `mobile`. Le code commun est dans `src/main`
+(catalogues, lecture, DRM, téléchargements, bibliothèque, mises à jour) ; chaque variante a son
+interface dans `src/tv` (Compose for TV, télécommande) et `src/mobile` (Material 3, écran tactile),
+avec les mêmes noms de fonctions (`ReplayTvRoot`, `ReplayTvTheme`, `PlayerContent`).
+
 ```
 app/src/main/java/dev/valentin/replaytv/
 ├── ReplayTvApp.kt            Application : OkHttp, yt-dlp, catalogue, gestionnaire de téléchargements
-├── MainActivity.kt           Activité Leanback (Compose for TV)
+├── MainActivity.kt           Activité principale, qui affiche l'interface de la variante
 ├── model/Catalog.kt          Source, Section, CatalogItem (Video | Collection), CatalogRow
 ├── catalog/
 │   ├── FranceTvCatalog.kt    Lecture des cartes <a data-card-link> des pages france.tv
@@ -109,8 +118,13 @@ app/src/main/java/dev/valentin/replaytv/
 │   ├── Tf1Playback.kt        Connexion TF1+, manifeste DASH et URL de licence
 │   ├── M6Playback.kt         Connexion M6+, jeton DRMtoday, manifeste DASH
 │   └── DrmPlayback.kt        Dispatch par source, vérification et enregistrement des comptes
-├── player/PlayerActivity.kt  ExoPlayer plein écran (HLS distant, DASH Widevine ou fichier local)
-└── ui/                       Home, Browse (rangées de cartes), Detail, DrmDetail, Accounts, Downloads, thème
+├── player/PlayerActivity.kt  ExoPlayer plein écran (HLS distant, DASH Widevine ou fichier local),
+│                             touches de la télécommande et commandes tactiles (PlayerActions)
+└── ui/                       Écrans communs (Screen), état des écrans, recherche dans toutes les chaînes
+app/src/tv/java/…/ui/         Interface TV : Home, Browse, Detail, DrmDetail, Search, Accounts, Downloads…
+app/src/tv/java/…/player/     Surcouche du lecteur à la télécommande
+app/src/mobile/java/…/ui/     Interface smartphone : onglets, listes, fiches, comptes, téléchargements
+app/src/mobile/java/…/player/ Lecteur tactile : appui, double appui ±10 s, barre à faire glisser
 ```
 
 Flux d'une vidéo : carte du catalogue → `yt-dlp -J <url>` sur la box → manifeste HLS
@@ -123,14 +137,16 @@ Composants principaux :
 - [youtubedl-android](https://github.com/yausername/youtubedl-android) 0.18.1 : Python + yt-dlp + ffmpeg
   pour Android (arm64-v8a, x86_64). yt-dlp est mis à jour indépendamment de l'APK
   (`YoutubeDL.updateYoutubeDL`, pas encore branché dans l'UI).
-- Jetpack Compose + `androidx.tv:tv-material` pour l'interface télécommande.
+- Jetpack Compose + `androidx.tv:tv-material` pour l'interface télécommande, Material 3 pour
+  l'interface smartphone.
 - Media3 ExoPlayer 1.11 (HLS, DASH, Widevine).
 - OkHttp, kotlinx-serialization, Coil.
 
 ## Télécharger l'APK
 
 Les APK sont publiés dans les [releases GitHub](https://github.com/idkw/captvty-android-tv/releases)
-(`replaytv-<version>-universal.apk` s'installe sur toute box ; les variantes `arm64-v8a`, `armeabi-v7a` et `x86_64` sont plus légères). Pousser un tag `vX.Y.Z` déclenche la
+(`replaytv-<version>-universal.apk` s'installe sur toute box ; les variantes `arm64-v8a`, `armeabi-v7a` et `x86_64` sont plus légères ;
+`replaytv-mobile-<version>.apk` est la version smartphone, pour les téléphones 64 bits). Pousser un tag `vX.Y.Z` déclenche la
 construction et la publication par GitHub Actions (`.github/workflows/release.yml`). La description de la
 release est la section `## vX.Y.Z` de `CHANGELOG.md` (les nouveautés de cette version), suivie de
 `.github/RELEASE_FOOTER.md` ; le workflow échoue si la section manque.
@@ -140,8 +156,11 @@ release est la section `## vX.Y.Z` de `CHANGELOG.md` (les nouveautés de cette v
 Au lancement, l'application interroge `api.github.com/repos/idkw/captvty-android-tv/releases/latest`.
 Si une version plus récente existe, une boîte de dialogue propose de la télécharger et de
 l'installer, de la reporter, ou de l'ignorer. Le bouton `vX.Y.Z` de l'accueil relance la
-vérification à la demande. L'APK choisi suit l'architecture de la box (`arm64-v8a`,
-`armeabi-v7a`), sinon l'universel.
+vérification à la demande (sur smartphone : « Version » dans l'onglet « Plus »). La version TV
+prend l'APK de l'architecture de la box (`arm64-v8a`, `armeabi-v7a`), sinon l'universel ; la
+version smartphone prend `replaytv-mobile-*.apk`. Le nom de l'APK smartphone ne finit jamais par
+`-<architecture>.apk` ni `-universal.apk`, pour que les versions TV antérieures à la 0.9.0 ne le
+choisissent pas.
 
 Avant d'ouvrir l'installateur Android, deux contrôles :
 
@@ -179,8 +198,11 @@ workflow de ce dépôt.
 ### Sans Android Studio (Docker)
 
 ```bash
-scripts/build-docker.sh                 # assembleDebug
-ls app/build/outputs/apk/debug/         # app-universal-debug.apk, app-arm64-v8a-debug.apk, …
+scripts/build-docker.sh                 # assembleDebug : les deux variantes
+scripts/build-docker.sh assembleTvDebug # la version TV seulement (assembleMobileDebug : smartphone)
+ls app/build/outputs/apk/tv/debug/      # app-tv-universal-debug.apk, app-tv-arm64-v8a-debug.apk, …
+ls app/build/outputs/apk/mobile/debug/  # app-mobile-arm64-v8a-debug.apk, …
+scripts/build-docker.sh "testTvDebugUnitTest"   # tests unitaires (code commun)
 ```
 
 Premier lancement long (téléchargement de Gradle, du SDK Android et des dépendances) ;
@@ -198,10 +220,16 @@ Ouvrir le dossier, laisser le SDK 36 s'installer, `Run` sur un appareil Android 
 
 ```bash
 adb connect <ip-de-la-box>:5555
-adb install -r app/build/outputs/apk/debug/app-universal-debug.apk
+adb install -r app/build/outputs/apk/tv/debug/app-tv-universal-debug.apk
 ```
 
 L'application apparaît dans le lanceur Google TV sous « Replay TV ».
+
+## Installer sur un smartphone
+
+Télécharger `replaytv-mobile-vX.Y.Z.apk` depuis les releases et l'ouvrir sur le téléphone
+(Android demande d'autoriser l'installation depuis le navigateur). La version smartphone a son
+propre identifiant (`dev.valentin.replaytv.mobile`) : elle ne remplace jamais la version TV.
 
 ## Limites connues et pistes
 

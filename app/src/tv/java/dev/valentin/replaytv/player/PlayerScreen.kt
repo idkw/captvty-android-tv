@@ -1,6 +1,5 @@
 package dev.valentin.replaytv.player
 
-import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,28 +52,10 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
-import kotlinx.coroutines.delay
-
-private const val HIDE_DELAY_MS = 4_000L
-private const val TICK_MS = 500L
-private const val SAVE_EVERY_TICKS = 10
 
 @Composable
 fun PlayerScreen(player: ExoPlayer, ui: PlayerUiState, title: String, onTick: () -> Unit) {
-    // Horloge : position/durée rafraîchies, sauvegarde périodique, masquage automatique.
-    LaunchedEffect(player) {
-        var ticks = 0
-        while (true) {
-            ui.positionMs = player.currentPosition
-            ui.durationMs = player.duration.coerceAtLeast(0)
-            if (++ticks % SAVE_EVERY_TICKS == 0) onTick()
-            val idleFor = SystemClock.uptimeMillis() - ui.lastInteractionAt
-            if (ui.controlsVisible && ui.isPlaying && ui.seekTargetMs == null && !ui.menuOpen && !ui.ended && idleFor > HIDE_DELAY_MS) {
-                ui.controlsVisible = false
-            }
-            delay(TICK_MS)
-        }
-    }
+    PlayerTicker(player, ui, onTick)
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
         AndroidView(

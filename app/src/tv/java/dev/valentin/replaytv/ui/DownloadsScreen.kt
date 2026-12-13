@@ -29,6 +29,7 @@ import androidx.tv.material3.Text
 import dev.valentin.replaytv.ReplayTvApp
 import dev.valentin.replaytv.download.DownloadEntry
 import dev.valentin.replaytv.download.DownloadStatus
+import dev.valentin.replaytv.download.toVideo
 import dev.valentin.replaytv.model.formatDuration
 
 @Composable
@@ -107,10 +108,4 @@ private fun statusLabel(entry: DownloadEntry): String = when (val s = entry.stat
     }
     DownloadStatus.Done -> "${entry.file.length() / (1024 * 1024)} Mo"
     is DownloadStatus.Failed -> "échec : ${s.message}"
-}
-
-/** Fiche minimale d'un téléchargement, pour l'onglet « En cours ». */
-private fun DownloadEntry.toVideo(): dev.valentin.replaytv.model.CatalogItem.Video? {
-    val source = dev.valentin.replaytv.model.Source.entries.firstOrNull { it.label == meta.source } ?: return null
-    return dev.valentin.replaytv.model.CatalogItem.Video(source, meta.title, meta.subtitle, meta.imageUrl, meta.sourceUrl, meta.durationSeconds)
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Teste l'APK de bout en bout sur un émulateur Android TV headless, dans Docker (KVM requis).
 #
-#   scripts/build-docker.sh            # produit app/build/outputs/apk/debug/app-x86_64-debug.apk
+#   scripts/build-docker.sh            # produit app/build/outputs/apk/tv/debug/app-tv-x86_64-debug.apk
 #   scripts/emulator-smoke.sh          # installe l'image système, démarre l'émulateur, lance l'app
 #
 # Captures d'écran dans .cache/smoke/. Le conteneur `replaytv-emu` reste actif pour d'autres
@@ -15,7 +15,7 @@ SYSIMG="system-images;android-36;android-tv;x86_64"
 NAME=replaytv-emu
 
 [ -c /dev/kvm ] || { echo "KVM indisponible : l'émulateur serait inutilisable." >&2; exit 1; }
-[ -f "$ROOT/app/build/outputs/apk/debug/app-x86_64-debug.apk" ] || { echo "APK x86_64 absent : lancer scripts/build-docker.sh d'abord." >&2; exit 1; }
+[ -f "$ROOT/app/build/outputs/apk/tv/debug/app-tv-x86_64-debug.apk" ] || { echo "APK x86_64 absent : lancer scripts/build-docker.sh d'abord." >&2; exit 1; }
 
 mkdir -p "$CACHE/android-sdk" "$CACHE/home/.android" "$CACHE/smoke"
 
@@ -73,7 +73,7 @@ for i in $(seq 1 150); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null 
 echo "Android $(adb shell getprop ro.build.version.release) démarré"
 
 PKG=dev.valentin.replaytv
-adb install -r -g /project/app/build/outputs/apk/debug/app-x86_64-debug.apk | tail -1
+adb install -r -g /project/app/build/outputs/apk/tv/debug/app-tv-x86_64-debug.apk | tail -1
 adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity | grep -E "Status|Error"
 shot() { sleep "$1"; adb exec-out screencap -p > "/project/.cache/smoke/$2.png"; echo "capture $2"; }
